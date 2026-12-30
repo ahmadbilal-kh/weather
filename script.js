@@ -1,48 +1,30 @@
-const apiKey = "afb8437e054c11199f1cf26dda6fa8b9"; // Api key
-const weatherInfo = document.getElementById("weather-info");
-const cityInput = document.getElementById("city-input");
-const checkWeatherButton = document.getElementById("check-weather");
-
-// Function to fetch and display weather
-const fetchWeather = async () => {
-  const city = cityInput.value.trim();
-
-  if (city === "") {
-    weatherInfo.innerHTML = "<p>Please enter a city name.</p>";
-    return;
-  }
-
-  try {
-    const response = await fetch(
-      `https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${apiKey}&units=metric`
-    );
-
-    if (!response.ok) {
-      throw new Error("City not found");
-    }
-
-    const data = await response.json();
-
-    const { name, main, weather } = data;
-    const temperature = main.temp;
-    const description = weather[0].description;
-
-    weatherInfo.innerHTML = `
-      <h2>${name}</h2>
-      <p>Temperature: ${temperature}°C</p>
-      <p>Condition: ${description}</p>
-    `;
-  } catch (error) {
-    weatherInfo.innerHTML = `<p>Error: ${error.message}</p>`;
-  }
+import {condition,temperature,formatTemperature,locationLabel,dayName,timeLabel,searchCities,getForecast} from './weather.js';
+const $=id=>document.getElementById(id);
+const state={unit:'C',active:null,forecast:null,controller:null,sequence:0,lastAction:null};
+try{if(localStorage.getItem('weather-unit')==='F')state.unit='F';}catch{}
+const el={form:$('search-form'),city:$('city-input'),matches:$('matches'),list:$('match-list'),notice:$('notice'),dashboard:$('dashboard'),loading:$('loading'),empty:$('empty'),info:$('weather-info')};
+const shapes={
+ sun:'<circle cx="64" cy="64" r="25" fill="#F7CA80"/><g stroke="#F7CA80" stroke-width="5" stroke-linecap="round"><path d="M64 15v13m0 72v13M15 64h13m72 0h13M29 29l9 9m52 52 9 9M29 99l9-9m52-52 9-9"/></g>',
+ moon:'<path d="M92 91A43 43 0 0 1 46 28a43 43 0 1 0 46 63Z" fill="#E0E6F9"/><path d="M98 18v14m-7-7h14M80 39v8m-4-4h8" stroke="#E0E6F9" stroke-width="3" stroke-linecap="round"/>',
+ partly:'<circle cx="45" cy="42" r="21" fill="#F7CA80"/><g stroke="#F7CA80" stroke-width="4" stroke-linecap="round"><path d="M45 8v9M11 42h9M20 17l7 7m35 0 7-7M20 67l7-7"/></g><path d="M39 90a19 19 0 1 1 3-38 28 28 0 0 1 53 7 15 15 0 1 1 3 31Z" fill="#F1F5F5"/>',
+ cloud:'<path d="M29 87a22 22 0 1 1 4-44 31 31 0 0 1 59 8 18 18 0 1 1 4 36Z" fill="#DCE8EE"/><path d="M25 91h75" stroke="#A2BDCA" stroke-width="4" stroke-linecap="round"/>',
+ fog:'<path d="M26 73a19 19 0 1 1 3-38 26 26 0 0 1 50 6 16 16 0 1 1 4 32Z" fill="#DCE8EE"/><path d="M25 85h79M15 98h80M39 109h52" stroke="#A9C1CA" stroke-width="5" stroke-linecap="round"/>',
+ rain:'<path d="M27 73a20 20 0 1 1 4-40 28 28 0 0 1 54 7 17 17 0 1 1 4 33Z" fill="#DCE8EE"/><g stroke="#84CDF2" stroke-width="5" stroke-linecap="round"><path d="M39 85l-6 14m30-14-6 14m30-14-6 14M50 104l-3 7m30-7-3 7"/></g>',
+ snow:'<path d="M27 73a20 20 0 1 1 4-40 28 28 0 0 1 54 7 17 17 0 1 1 4 33Z" fill="#DCE8EE"/><g fill="#F4F9FB"><circle cx="35" cy="91" r="5"/><circle cx="61" cy="103" r="5"/><circle cx="86" cy="91" r="5"/></g>',
+ storm:'<path d="M27 73a20 20 0 1 1 4-40 28 28 0 0 1 54 7 17 17 0 1 1 4 33Z" fill="#C0CBD6"/><path d="m66 65-18 27h16l-7 23 26-32H66l11-18Z" fill="#F7CA80"/>'
 };
-
-// Add event listener for the button click
-checkWeatherButton.addEventListener("click", fetchWeather);
-
-// Add event listener for the Enter key press in the input field
-cityInput.addEventListener("keypress", (event) => {
-  if (event.key === "Enter") {
-    fetchWeather();
-  }
-});
+function icon(name){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 128 128');svg.setAttribute('aria-hidden','true');svg.innerHTML=shapes[name]||shapes.cloud;return svg;} // constant authored SVG only
+function notice(message,error=false){el.notice.textContent=message;el.notice.classList.toggle('error',error);}
+function hideMatches(){el.matches.hidden=true;el.list.replaceChildren();}
+function begin(action){$('welcome').hidden=true;state.controller?.abort();state.controller=new AbortController();state.lastAction=action;const sequence=++state.sequence;el.info.setAttribute('aria-busy','true');el.loading.hidden=!!state.forecast;el.empty.hidden=true;return {sequence,signal:state.controller.signal};}
+function finish(sequence){if(sequence!==state.sequence)return;el.info.setAttribute('aria-busy','false');el.loading.hidden=true;}
+function fail(err,sequence){if(sequence!==state.sequence||err.name==='AbortError')return;finish(sequence);notice(err.message||'Could not connect. Please try again.',true);if(!state.forecast){el.empty.hidden=false;$('empty-message').textContent=err.message||'Check your connection and try again.';}}
+function showChoices(cities){el.list.replaceChildren();for(const city of cities){const li=document.createElement('li'),btn=document.createElement('button');btn.type='button';btn.textContent=locationLabel(city);btn.addEventListener('click',()=>{hideMatches();el.city.value=city.name;loadCity(city);});li.append(btn);el.list.append(li);}el.matches.hidden=false;el.list.querySelector('button')?.focus();}
+async function find(query,auto=false){hideMatches();const ctx=begin(()=>find(query,auto));notice('Searching for '+query+'…');try{const cities=await searchCities(query,ctx);if(ctx.sequence!==state.sequence)return;if(!cities.length)throw new Error('No matching city found. Check the spelling and try again.');if(cities.length===1||auto){await loadCity(cities[0]);}else{finish(ctx.sequence);notice('Select the matching city below.');showChoices(cities);}}catch(err){fail(err,ctx.sequence);}}
+async function loadCity(city){const ctx=begin(()=>loadCity(city));notice('Loading weather for '+city.name+'…');try{const data=await getForecast(city,ctx);if(ctx.sequence!==state.sequence)return;state.active=city;state.forecast=data;render();notice('Weather for '+city.name+' is up to date.');finish(ctx.sequence);}catch(err){fail(err,ctx.sequence);}}
+function render(){if(!state.forecast||!state.active)return;let {current:c,daily:d,timezone}=state.forecast, u=state.unit, [description,kind]=condition(c.weather_code,!!c.is_day);$('location').textContent=state.active.name;$('location-detail').textContent=[state.active.admin1,state.active.country].filter(Boolean).join(', ');$('updated').textContent='Forecast time · '+timeLabel(c.time)+' local · '+(timezone||'');$('day-label').textContent=c.is_day?'Daytime':'Nighttime';$('temperature').replaceChildren(document.createTextNode(temperature(c.temperature_2m,u)??'—'));const unit=document.createElement('small');unit.textContent='°'+u;$('temperature').append(unit);$('condition').textContent=description;$('high-low').textContent='High '+formatTemperature(d.temperature_2m_max?.[0],u)+'   ·   Low '+formatTemperature(d.temperature_2m_min?.[0],u);$('weather-icon').replaceChildren(icon(kind));$('feels-summary').textContent='Feels like '+formatTemperature(c.apparent_temperature,u)+u+' outdoors';$('feels').textContent=formatTemperature(c.apparent_temperature,u)+u;$('humidity').textContent=Number.isFinite(c.relative_humidity_2m)?c.relative_humidity_2m+'%':'—';$('wind').textContent=Number.isFinite(c.wind_speed_10m)?Math.round(u==='F'?c.wind_speed_10m/1.609344:c.wind_speed_10m)+(u==='F'?' mph':' km/h'):'—';$('sun-times').textContent=timeLabel(d.sunrise?.[0])+' / '+timeLabel(d.sunset?.[0]);const days=$('forecast-list');days.replaceChildren();d.time.slice(0,5).forEach((date,i)=>{let [label,k]=condition(d.weather_code?.[i]);const box=document.createElement('article');box.className='forecast-day';const title=document.createElement('h4');title.textContent=dayName(date,i);const text=document.createElement('p');text.className='desc';text.textContent=label;const temps=document.createElement('p');temps.className='temps';const high=document.createElement('strong'),low=document.createElement('span');high.textContent=formatTemperature(d.temperature_2m_max?.[i],u);low.textContent=formatTemperature(d.temperature_2m_min?.[i],u);high.setAttribute('aria-label','High '+high.textContent);low.setAttribute('aria-label','Low '+low.textContent);temps.append(high,low);box.append(title,icon(k),text,temps);days.append(box);});el.dashboard.hidden=false;el.empty.hidden=true;}
+el.form.addEventListener('submit',event=>{event.preventDefault();const q=el.city.value.trim();if(q.length<2){notice('Enter at least two characters to find a city.',true);el.city.focus();return;}find(q);});
+document.querySelectorAll('[data-unit]').forEach(btn=>{btn.setAttribute('aria-pressed',String(btn.dataset.unit===state.unit));btn.addEventListener('click',()=>{state.unit=btn.dataset.unit;try{localStorage.setItem('weather-unit',state.unit);}catch{}document.querySelectorAll('[data-unit]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));render();});});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!el.matches.hidden){hideMatches();el.city.focus();}});
+$('retry').addEventListener('click',()=>state.lastAction?.());
+// No automatic location or weather request. Search only after the user chooses a city.
