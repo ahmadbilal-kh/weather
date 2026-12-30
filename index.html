@@ -1,20 +1,58 @@
 <!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Weather App</title>
-    <link rel="stylesheet" href="style.css" />
-  </head>
-  <body class="background" background="images/background.jpg">
-    <div class="weather-app imageBack">
-      <h1>Weather App</h1>
-      <input type="text" id="city-input" placeholder="Enter city name" />
-      <button id="check-weather">Check Weather</button>
-      <div class="weather-info" id="weather-info">
-        <p>Enter a city to get the weather details.</p>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Check current conditions and the next five days for any city.">
+  <title>Weather — Ahmad Bilal</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./script.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to weather</a>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="Weather home"><span class="brand-symbol" aria-hidden="true">◒</span><span>Weather<span class="brand-dot">.</span></span></a>
+    <span class="top-caption">A little foresight for every day.</span>
+    <fieldset class="units" aria-label="Temperature unit"><legend class="sr-only">Temperature unit</legend><button type="button" data-unit="C" aria-pressed="true">°C</button><button type="button" data-unit="F" aria-pressed="false">°F</button></fieldset>
+  </header>
+  <main id="main" class="shell">
+    <section class="intro">
+      <div><p class="eyebrow">LOCAL &amp; WORLD WEATHER</p><h1>Know what’s<br><em>outside.</em></h1><p class="intro-description">Current conditions and a five-day outlook, wherever you are headed.</p></div>
+      <div class="search-panel">
+        <form id="search-form" role="search">
+          <label for="city-input">Find a city</label>
+          <div class="search-row"><span class="search-icon" aria-hidden="true">⌕</span><input id="city-input" name="city" type="search" placeholder="Enter city name" autocomplete="off" maxlength="100"><button type="submit">Search</button></div>
+        </form>
+
+        <div id="matches" class="matches" hidden><p>Choose your location</p><ul id="match-list"></ul></div>
+        <p id="notice" class="notice" role="status" aria-live="polite">Search a city to see its forecast. No location permission needed.</p>
       </div>
-    </div>
-    <script src="script.js"></script>
-  </body>
+    </section>
+    <section id="weather-info" aria-label="Weather conditions" aria-busy="false">
+      <div id="loading" class="loading" hidden><span class="loader" aria-hidden="true"></span><p>Fetching current conditions…</p></div>
+      <div id="welcome" class="empty card"><span class="brand-symbol" aria-hidden="true">◒</span><h2>Choose a city</h2><p>Enter any city name above to see current conditions and a five-day forecast.</p></div><div id="dashboard" hidden>
+        <div class="location-heading"><div><p class="eyebrow">CURRENT CONDITIONS</p><h2 id="location"></h2><p id="location-detail"></p></div><p class="updated" id="updated"></p></div>
+        <div class="dashboard-grid">
+          <section class="current card" aria-labelledby="current-heading">
+            <div class="current-top"><span id="current-heading" class="label">Right now</span><span class="day-badge" id="day-label"></span></div>
+            <div class="current-body"><div><p class="temperature" id="temperature"></p><h3 id="condition"></h3><p class="hi-lo" id="high-low"></p></div><div class="weather-illustration" id="weather-icon" aria-hidden="true"></div></div>
+            <p class="current-foot" id="feels-summary"></p>
+          </section>
+          <section class="highlights card" aria-labelledby="highlight-heading">
+            <h3 id="highlight-heading">Today’s highlights</h3>
+            <div class="highlights-grid">
+              <div class="stat"><span class="stat-icon" aria-hidden="true">♨</span><span>Feels like</span><strong id="feels">—</strong></div>
+              <div class="stat"><span class="stat-icon" aria-hidden="true">◉</span><span>Humidity</span><strong id="humidity">—</strong></div>
+              <div class="stat"><span class="stat-icon" aria-hidden="true">≋</span><span>Wind speed</span><strong id="wind">—</strong></div>
+              <div class="stat"><span class="stat-icon" aria-hidden="true">☼</span><span>Sunrise / sunset</span><strong class="sun-times" id="sun-times">—</strong></div>
+            </div>
+          </section>
+        </div>
+        <section class="forecast card" aria-labelledby="forecast-heading"><div class="forecast-title"><div><p class="eyebrow">LOOKING AHEAD</p><h3 id="forecast-heading">Five-day forecast</h3></div><span class="label">Daily high / low</span></div><div id="forecast-list" class="forecast-grid"></div></section>
+      </div>
+      <div class="empty card" id="empty" hidden><h2>Weather unavailable</h2><p id="empty-message"></p><button id="retry" type="button">Try again</button></div>
+    </section>
+  </main>
+  <footer class="footer"><span>Designed by Ahmad Bilal</span><span>Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> · model-based forecasts</span></footer>
+</body>
 </html>
